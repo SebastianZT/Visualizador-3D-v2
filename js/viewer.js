@@ -19,6 +19,7 @@ export class ModelViewer {
     this.mixers = [];
     this.clock = new THREE.Clock();
     this.animationId = null;
+    this.hasAnimations = false;
     this.gridHelper = null;
     this.resizeObserver = null;
     this.currentTheme = 'dark';
@@ -43,14 +44,14 @@ export class ModelViewer {
     this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
     this.camera.position.set(5, 3, 5);
 
-    // 3. Renderer
+    // 3. Renderer (OPTIMIZED FOR SMART TV)
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
+      antialias: false, // Disabled for performance
       alpha: false,
-      powerPreference: 'high-performance'
+      powerPreference: 'low-power' // Low-end device friendly
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(1); // STRICTLY 1 to avoid 4K rendering lag
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -59,13 +60,12 @@ export class ModelViewer {
 
     // 4. Controls
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.05;
+    this.controls.enableDamping = false; // MUST be false for pure on-demand rendering without RAF
     this.controls.minDistance = 0.1;
     this.controls.maxDistance = 100;
-    // Touch controls (OrbitControls native)
-    // 1 finger: rotate
-    // 2 fingers: pan & zoom
+    
+    // ON-DEMAND RENDERING: only render when controls change
+    this.controls.addEventListener('change', () => this.render());
 
     // 5. Lighting
     this._setupLighting();
@@ -77,8 +77,8 @@ export class ModelViewer {
     this.resizeObserver = new ResizeObserver(() => this._onWindowResize());
     this.resizeObserver.observe(document.body);
 
-    // Start loop
-    this._animate();
+    // Initial render
+    this.render();
   }
 
   _setupLighting() {
@@ -95,8 +95,8 @@ export class ModelViewer {
     this.dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
     this.dirLight.position.set(10, 10, 10);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.width = 2048;
-    this.dirLight.shadow.mapSize.height = 2048;
+    this.dirLight.shadow.mapSize.width = 512; // OPTIMIZED: 512x512 shadows instead of 2048
+    this.dirLight.shadow.mapSize.height = 512;
     this.dirLight.shadow.camera.near = 0.5;
     this.dirLight.shadow.camera.far = 50;
     this.dirLight.shadow.bias = -0.0001;
@@ -130,29 +130,34 @@ export class ModelViewer {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(width, height);
+    this.render(); // Request a frame on resize
   }
 
-  _animate() {
-    this.animationId = requestAnimationFrame(() => this._animate());
-
-    const delta = this.clock.getDelta();
-
-    // Update animations
-    for (const mixer of this.mixers) {
-      mixer.update(delta);
-    }
-
-    // Update controls
-    if (this.controls) this.controls.update();
-
-    // Make directional light follow camera slightly for good specular highlights
+  render() {
+    // Update light position
     if (this.dirLight && this.camera) {
       this.dirLight.position.copy(this.camera.position);
-      this.dirLight.position.y += 5; // offset above camera
+      this.dirLight.position.y += 5;
       this.dirLight.position.x += 5;
     }
 
     this.renderer.render(this.scene, this.camera);
+  }
+
+  _animate() {
+    if (!this.hasAnimations) return;
+
+    this.animationId = requestAnimationFrame(() => this._animate());
+
+    const delta = this.clock.getDelta();
+
+    for (const mixer of this.mixers) {
+      mixer.update(delta);
+    }
+
+    if (this.controls) this.controls.update();
+
+    this.render();
   }
 
   // ═══════════════════════════════════════════════
@@ -186,15 +191,20 @@ export class ModelViewer {
 
     // Setup animations
     if (animations && animations.length > 0) {
+      this.hasAnimations = true;
       const mixer = new THREE.AnimationMixer(this.currentModel);
       animations.forEach((clip) => {
         mixer.clipAction(clip).play();
       });
       this.mixers.push(mixer);
+      this._animate(); // Start continuous loop
     }
 
-    // Auto-frame camera
+    // Auto-frame camera (this implicitly calls render via control update)
     this.resetCamera();
+    
+    // Explicitly render once to ensure it's visible without needing user interaction
+    this.render();
   }
 
   /**
@@ -224,6 +234,8 @@ export class ModelViewer {
     }
 
     // Stop animations
+    if (this.animationId) cancelAnimationFrame(this.animationId);
+    this.hasAnimations = false;
     for (const mixer of this.mixers) {
       mixer.stopAllAction();
     }
@@ -231,6 +243,33 @@ export class ModelViewer {
     
     // Reset wireframe state
     this.isWireframe = false;
+  }
+
+  /**
+   * Change the color of the current model's materials
+   * @param {string} hexColor
+   */
+  setModelColor(hexColor) {
+    if (!this.currentModel) return;
+
+    const color = new THREE.Color(hexColor);
+
+    this.currentModel.traverse((child) => {
+      if (child.isMesh && child.material) {
+        // Handle array of materials or single material
+        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        
+        materials.forEach(mat => {
+          // Only change color if the material supports it (e.g., Standard, Phong, Basic)
+          if (mat.color !== undefined) {
+            mat.color.copy(color);
+            mat.needsUpdate = true;
+          }
+        });
+      }
+    });
+
+    this.render(); // Explicitly render to reflect changes instantly
   }
 
   /**
@@ -309,6 +348,7 @@ export class ModelViewer {
         }
       });
     }
+    this.render();
     return this.isWireframe;
   }
 
@@ -319,6 +359,7 @@ export class ModelViewer {
   toggleGrid() {
     if (this.gridHelper) {
       this.gridHelper.visible = !this.gridHelper.visible;
+      this.render();
       return this.gridHelper.visible;
     }
     return false;
@@ -341,6 +382,7 @@ export class ModelViewer {
               this.gridHelper.material.color.setHex(0x888888);
           }
       }
+      this.render();
     }
   }
 }

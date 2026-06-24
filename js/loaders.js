@@ -111,6 +111,135 @@ export async function loadModelFromFile(file, onProgress = () => {}) {
   }
 }
 
+/**
+ * Load a built-in basic shape
+ * @param {string} shape 'cube' | 'sphere' | 'torus'
+ * @returns {Promise<{scene: THREE.Object3D, animations: THREE.AnimationClip[]}>}
+ */
+export async function loadBasicShape(shape) {
+  return new Promise((resolve) => {
+    let geometry;
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xEA7600, // Brand color
+      roughness: 0.3,
+      metalness: 0.2,
+    });
+
+    switch (shape) {
+      case 'cube':
+        geometry = new THREE.BoxGeometry(2, 2, 2);
+        break;
+      case 'sphere':
+        geometry = new THREE.SphereGeometry(1.5, 64, 64); // Smooth sphere
+        break;
+      case 'torus':
+        geometry = new THREE.TorusGeometry(1.5, 0.6, 32, 100);
+        break;
+      case 'torusknot':
+        geometry = new THREE.TorusKnotGeometry(1.2, 0.4, 128, 32);
+        break;
+      case 'house':
+        // Base of the house
+        const baseGeo = new THREE.BoxGeometry(2, 1.5, 2);
+        const baseMesh = new THREE.Mesh(baseGeo, material);
+        baseMesh.position.y = 0.75;
+        baseMesh.castShadow = true;
+        baseMesh.receiveShadow = true;
+        
+        // Roof of the house
+        const roofGeo = new THREE.ConeGeometry(1.8, 1.2, 4);
+        roofGeo.rotateY(Math.PI / 4); // Align with box
+        const roofMesh = new THREE.Mesh(roofGeo, material);
+        roofMesh.position.y = 2.1; // 1.5 + 0.6
+        roofMesh.castShadow = true;
+        roofMesh.receiveShadow = true;
+
+        const houseGroup = new THREE.Group();
+        houseGroup.name = 'Sample_house';
+        houseGroup.add(baseMesh);
+        houseGroup.add(roofMesh);
+        
+        setTimeout(() => {
+          resolve({ scene: houseGroup, animations: [] });
+        }, 400);
+        return; // Early return since we built a group, not a single mesh
+
+      case 'person':
+        const personGroup = new THREE.Group();
+        personGroup.name = 'Sample_person';
+
+        // Head
+        const headGeo = new THREE.SphereGeometry(0.5, 32, 16);
+        const headMesh = new THREE.Mesh(headGeo, material);
+        headMesh.position.y = 2.5;
+        headMesh.castShadow = true;
+        headMesh.receiveShadow = true;
+        personGroup.add(headMesh);
+
+        // Body
+        const bodyGeo = new THREE.CylinderGeometry(0.6, 0.4, 1.2, 16);
+        const bodyMesh = new THREE.Mesh(bodyGeo, material);
+        bodyMesh.position.y = 1.4;
+        bodyMesh.castShadow = true;
+        bodyMesh.receiveShadow = true;
+        personGroup.add(bodyMesh);
+
+        // Arms
+        const armGeo = new THREE.CylinderGeometry(0.15, 0.15, 1.0, 8);
+        const leftArm = new THREE.Mesh(armGeo, material);
+        leftArm.position.set(-0.8, 1.4, 0);
+        leftArm.rotation.z = Math.PI / 8;
+        leftArm.castShadow = true;
+        leftArm.receiveShadow = true;
+        personGroup.add(leftArm);
+
+        const rightArm = new THREE.Mesh(armGeo, material);
+        rightArm.position.set(0.8, 1.4, 0);
+        rightArm.rotation.z = -Math.PI / 8;
+        rightArm.castShadow = true;
+        rightArm.receiveShadow = true;
+        personGroup.add(rightArm);
+
+        // Legs
+        const legGeo = new THREE.CylinderGeometry(0.2, 0.15, 1.0, 8);
+        const leftLeg = new THREE.Mesh(legGeo, material);
+        leftLeg.position.set(-0.3, 0.3, 0);
+        leftLeg.castShadow = true;
+        leftLeg.receiveShadow = true;
+        personGroup.add(leftLeg);
+
+        const rightLeg = new THREE.Mesh(legGeo, material);
+        rightLeg.position.set(0.3, 0.3, 0);
+        rightLeg.castShadow = true;
+        rightLeg.receiveShadow = true;
+        personGroup.add(rightLeg);
+
+        setTimeout(() => {
+          resolve({ scene: personGroup, animations: [] });
+        }, 400);
+        return;
+
+      default:
+        geometry = new THREE.BoxGeometry(2, 2, 2);
+    }
+
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = `Sample_${shape}`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+
+    const group = new THREE.Group();
+    group.add(mesh);
+
+    // Simulate slight loading delay for UX consistency
+    setTimeout(() => {
+      resolve({
+        scene: group,
+        animations: [],
+      });
+    }, 400);
+  });
+}
 
 // ═══════════════════════════════════════════════
 // FORMAT-SPECIFIC LOADERS

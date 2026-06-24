@@ -4,7 +4,7 @@
  */
 
 import { ModelViewer } from './viewer.js';
-import { isSupported, getFormatLabel, loadModelFromFile } from './loaders.js';
+import { isSupported, getFormatLabel, loadModelFromFile, loadBasicShape } from './loaders.js';
 
 // ═══════════════════════════════════════════════
 // STATE & DOM
@@ -21,11 +21,10 @@ const dom = {
   screenLoading: document.getElementById('loading-screen'),
   screenViewer: document.getElementById('viewer-screen'),
   
-  // Upload UI
-  dropZone: document.getElementById('drop-zone'),
-  dropActive: document.getElementById('drop-active'),
+  // Upload UI (TV Optimized)
   btnBrowse: document.getElementById('btn-browse'),
   fileInput: document.getElementById('file-input'),
+  galleryBtns: document.querySelectorAll('.tv-gallery-btn'),
   
   // Loading UI
   loadingText: document.getElementById('loading-text'),
@@ -43,6 +42,7 @@ const dom = {
   btnGrid: document.getElementById('btn-grid'),
   btnClose: document.getElementById('btn-close'),
   bgSwatches: document.querySelectorAll('.bg-swatch'),
+  colorSwatches: document.querySelectorAll('.color-swatch'),
   btnToolbarToggle: document.getElementById('toolbar-toggle'),
   
   // Toast
@@ -57,7 +57,7 @@ function init() {
   // Init Three.js viewer (canvas is always in DOM, but hidden by screen opacity)
   state.viewer = new ModelViewer('viewer-canvas');
 
-  setupDragAndDrop();
+  setupTVControls();
   setupFileInput();
   setupToolbarControls();
 }
@@ -78,48 +78,49 @@ function showScreen(screenId) {
 }
 
 // ═══════════════════════════════════════════════
-// DRAG & DROP LOGIC
+// TV CONTROLS (GALLERY & DRIVE)
 // ═══════════════════════════════════════════════
 
-function setupDragAndDrop() {
-  const { dropZone, dropActive } = dom;
-
-  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-    dropZone.addEventListener(eventName, preventDefaults, false);
-    document.body.addEventListener(eventName, preventDefaults, false);
+function setupTVControls() {
+  // Gallery Buttons
+  dom.galleryBtns.forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const shape = btn.dataset.shape;
+      await handleBasicShape(shape);
+    });
   });
+}
 
-  function preventDefaults(e) {
-    e.preventDefault();
-    e.stopPropagation();
-  }
+async function handleBasicShape(shape) {
+  try {
+    showScreen('loading-screen');
+    dom.loadingText.textContent = `Generando ${shape}...`;
+    updateProgress(50);
 
-  dropZone.addEventListener('dragenter', () => {
-    dropActive.classList.add('visible');
-  });
+    dom.viewerFilename.textContent = `Muestra: ${shape}`;
 
-  dropZone.addEventListener('dragleave', (e) => {
-    // If we leave to a child element, ignore
-    if (dropZone.contains(e.relatedTarget)) return;
-    dropActive.classList.remove('visible');
-  });
+    const result = await loadBasicShape(shape);
 
-  dropZone.addEventListener('drop', (e) => {
-    dropActive.classList.remove('visible');
+    state.viewer.setModel(result.scene, result.animations);
     
-    const files = e.dataTransfer.files;
-    if (files.length > 0) {
-      handleFiles(Array.from(files));
-    }
-  });
-  
-  // Click on dropzone triggers file input
-  dropZone.addEventListener('click', (e) => {
-     // Prevent triggering if clicked directly on the button (handled separately)
-     if (e.target !== dom.btnBrowse && !dom.btnBrowse.contains(e.target)) {
-         dom.fileInput.click();
-     }
-  });
+    // UI logic for showing viewer
+    dom.viewerCanvas.style.display = 'block';
+    dom.blendThumbnailContainer.style.display = 'none';
+    dom.btnWireframe.style.display = 'flex';
+    dom.btnResetCamera.style.display = 'flex';
+    dom.btnGrid.style.display = 'flex';
+
+    updateProgress(100);
+    setTimeout(() => {
+      showScreen('viewer-screen');
+      showToast(`Muestra generada correctamente.`, 'success');
+    }, 400);
+
+  } catch (error) {
+    console.error('Shape load error:', error);
+    showScreen('upload-screen');
+    showToast('Error al generar la muestra.', 'error');
+  }
 }
 
 // ═══════════════════════════════════════════════
@@ -241,19 +242,31 @@ function setupToolbarControls() {
     dom.btnGrid.classList.toggle('active', isGridOn);
   });
 
-  // Background Swatches
+  // Background swatches
   dom.bgSwatches.forEach(swatch => {
-    swatch.addEventListener('click', (e) => {
-      // Remove active from all
+    swatch.addEventListener('click', () => {
+      // Update UI active state
       dom.bgSwatches.forEach(s => s.classList.remove('active'));
+      swatch.classList.add('active');
       
-      // Add active to clicked
-      const btn = e.currentTarget;
-      btn.classList.add('active');
+      // Update viewer
+      if (state.viewer) {
+        state.viewer.setBackground(swatch.dataset.bg);
+      }
+    });
+  });
+
+  // Color swatches
+  dom.colorSwatches.forEach(swatch => {
+    swatch.addEventListener('click', () => {
+      // Update UI active state
+      dom.colorSwatches.forEach(s => s.classList.remove('active'));
+      swatch.classList.add('active');
       
-      // Apply theme
-      const theme = btn.dataset.bg;
-      state.viewer.setBackground(theme);
+      // Update model color
+      if (state.viewer) {
+        state.viewer.setModelColor(swatch.dataset.color);
+      }
     });
   });
 
