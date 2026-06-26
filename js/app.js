@@ -45,6 +45,16 @@ const dom = {
   colorSwatches: document.querySelectorAll('.color-swatch'),
   btnToolbarToggle: document.getElementById('toolbar-toggle'),
   
+  // TV D-pad Controls
+  tvControlPad: document.getElementById('tv-control-pad'),
+  btnCtrlLeft: document.getElementById('btn-ctrl-left'),
+  btnCtrlRight: document.getElementById('btn-ctrl-right'),
+  btnCtrlUp: document.getElementById('btn-ctrl-up'),
+  btnCtrlDown: document.getElementById('btn-ctrl-down'),
+  btnCtrlAutoRotate: document.getElementById('btn-ctrl-autorotate'),
+  btnCtrlZoomIn: document.getElementById('btn-ctrl-zoomin'),
+  btnCtrlZoomOut: document.getElementById('btn-ctrl-zoomout'),
+  
   // Toast
   toastContainer: document.getElementById('toast-container'),
 };
@@ -60,6 +70,7 @@ function init() {
   setupTVControls();
   setupFileInput();
   setupToolbarControls();
+  setupTVControlPad();
 }
 
 // ═══════════════════════════════════════════════
@@ -109,6 +120,7 @@ async function handleBasicShape(shape) {
     dom.btnWireframe.style.display = 'flex';
     dom.btnResetCamera.style.display = 'flex';
     dom.btnGrid.style.display = 'flex';
+    dom.tvControlPad.style.display = 'flex'; // Show TV D-pad
 
     updateProgress(100);
     setTimeout(() => {
@@ -190,12 +202,14 @@ async function handleFiles(files) {
       dom.btnWireframe.style.display = 'none';
       dom.btnResetCamera.style.display = 'none';
       dom.btnGrid.style.display = 'none';
+      dom.tvControlPad.style.display = 'none'; // Hide TV D-pad
     } else {
       dom.viewerCanvas.style.display = 'block';
       dom.blendThumbnailContainer.style.display = 'none';
       dom.btnWireframe.style.display = 'flex';
       dom.btnResetCamera.style.display = 'flex';
       dom.btnGrid.style.display = 'flex';
+      dom.tvControlPad.style.display = 'flex'; // Show TV D-pad
       
       // Pass to viewer
       state.viewer.setModel(result.scene, result.animations);
@@ -275,6 +289,11 @@ function setupToolbarControls() {
     state.viewer.clearModel();
     showScreen('upload-screen');
     dom.btnWireframe.classList.remove('active');
+    
+    // Turn off auto-rotation and hide D-pad
+    state.viewer.setAutoRotate(false);
+    dom.btnCtrlAutoRotate.classList.remove('active');
+    dom.tvControlPad.style.display = 'none';
     
     // Revoke object URL to free memory if it was a thumbnail
     if (dom.blendThumbnailImg.src && dom.blendThumbnailImg.src.startsWith('data:')) {
@@ -358,6 +377,112 @@ function removeToast(toast) {
   toast.classList.add('removing');
   toast.addEventListener('animationend', () => {
     toast.remove();
+  });
+}
+
+// ═══════════════════════════════════════════════
+// TV CONTROL PAD & KEYBOARD NAVIGATION
+// ═══════════════════════════════════════════════
+
+function setupTVControlPad() {
+  let isAutoRotating = false;
+
+  // 1. Manual rotation button handlers
+  dom.btnCtrlLeft.addEventListener('click', () => {
+    state.viewer.rotate('left');
+  });
+  dom.btnCtrlRight.addEventListener('click', () => {
+    state.viewer.rotate('right');
+  });
+  dom.btnCtrlUp.addEventListener('click', () => {
+    state.viewer.rotate('up');
+  });
+  dom.btnCtrlDown.addEventListener('click', () => {
+    state.viewer.rotate('down');
+  });
+
+  // Zoom
+  dom.btnCtrlZoomIn.addEventListener('click', () => {
+    state.viewer.zoom('in');
+  });
+  dom.btnCtrlZoomOut.addEventListener('click', () => {
+    state.viewer.zoom('out');
+  });
+
+  // Auto-rotate toggle button
+  dom.btnCtrlAutoRotate.addEventListener('click', () => {
+    isAutoRotating = !isAutoRotating;
+    state.viewer.setAutoRotate(isAutoRotating);
+    dom.btnCtrlAutoRotate.classList.toggle('active', isAutoRotating);
+  });
+
+  // 2. Keyboard and TV remote keydown listener
+  window.addEventListener('keydown', (e) => {
+    // Only intercept if the viewer is active and showing a 3D model (not a thumbnail)
+    if (!dom.screenViewer.classList.contains('active')) return;
+    if (dom.viewerCanvas.style.display === 'none') return;
+
+    let handled = false;
+
+    switch (e.key) {
+      // Rotate keys
+      case 'ArrowLeft':
+      case 'Left':
+        state.viewer.rotate('left', 2);
+        handled = true;
+        break;
+      case 'ArrowRight':
+      case 'Right':
+        state.viewer.rotate('right', 2);
+        handled = true;
+        break;
+      case 'ArrowUp':
+      case 'Up':
+        state.viewer.rotate('up', 2);
+        handled = true;
+        break;
+      case 'ArrowDown':
+      case 'Down':
+        state.viewer.rotate('down', 2);
+        handled = true;
+        break;
+
+      // Zoom keys
+      case '+':
+      case '=':
+      case 'PageUp':
+        state.viewer.zoom('in', 2);
+        handled = true;
+        break;
+      case '-':
+      case '_':
+      case 'PageDown':
+        state.viewer.zoom('out', 2);
+        handled = true;
+        break;
+
+      // Auto rotate toggle key (Spacebar)
+      case ' ':
+      case 'Spacebar':
+        isAutoRotating = !isAutoRotating;
+        state.viewer.setAutoRotate(isAutoRotating);
+        dom.btnCtrlAutoRotate.classList.toggle('active', isAutoRotating);
+        handled = true;
+        break;
+
+      // Center model key (r or c)
+      case 'r':
+      case 'R':
+      case 'c':
+      case 'C':
+        state.viewer.resetCamera();
+        handled = true;
+        break;
+    }
+
+    if (handled) {
+      e.preventDefault();
+    }
   });
 }
 

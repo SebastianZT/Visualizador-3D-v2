@@ -145,7 +145,10 @@ export class ModelViewer {
   }
 
   _animate() {
-    if (!this.hasAnimations) return;
+    if (!this.hasAnimations && !this.isAutoRotating) {
+      this.animationId = null;
+      return;
+    }
 
     this.animationId = requestAnimationFrame(() => this._animate());
 
@@ -155,7 +158,9 @@ export class ModelViewer {
       mixer.update(delta);
     }
 
-    if (this.controls) this.controls.update();
+    if (this.controls) {
+      this.controls.update();
+    }
 
     this.render();
   }
@@ -270,6 +275,76 @@ export class ModelViewer {
     });
 
     this.render(); // Explicitly render to reflect changes instantly
+  }
+
+  /**
+   * Toggle or set auto-rotation for the model
+   * @param {boolean} enabled 
+   */
+  setAutoRotate(enabled) {
+    if (!this.controls) return;
+    
+    this.controls.autoRotate = enabled;
+    this.controls.autoRotateSpeed = 2.0; // Default speed
+    this.isAutoRotating = enabled;
+
+    if (enabled) {
+      // Start loop if not already running
+      if (!this.animationId) {
+        this.clock.getDelta(); // Reset clock
+        this._animate();
+      }
+    }
+  }
+
+  /**
+   * Manually rotate camera around the model
+   * @param {'left'|'right'|'up'|'down'} direction 
+   * @param {number} factor 
+   */
+  rotate(direction, factor = 1) {
+    if (!this.controls) return;
+    
+    // Rotate speed constant
+    const angle = 0.05 * factor;
+    
+    switch (direction) {
+      case 'left':
+        this.controls.rotateLeft(angle);
+        break;
+      case 'right':
+        this.controls.rotateLeft(-angle);
+        break;
+      case 'up':
+        this.controls.rotateUp(angle);
+        break;
+      case 'down':
+        this.controls.rotateUp(-angle);
+        break;
+    }
+    
+    this.controls.update();
+    this.render();
+  }
+
+  /**
+   * Manually zoom camera in/out
+   * @param {'in'|'out'} direction 
+   * @param {number} factor 
+   */
+  zoom(direction, factor = 1) {
+    if (!this.controls) return;
+    
+    const zoomFactor = 0.05 * factor;
+    
+    if (direction === 'in') {
+      this.controls.dollyIn(1 + zoomFactor);
+    } else if (direction === 'out') {
+      this.controls.dollyOut(1 + zoomFactor);
+    }
+    
+    this.controls.update();
+    this.render();
   }
 
   /**

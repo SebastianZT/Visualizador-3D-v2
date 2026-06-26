@@ -875,11 +875,140 @@ button {
 
 
 /* ═══════════════════════════════════════════════
+   TV NAVIGATION CONTROL PAD
+   ═══════════════════════════════════════════════ */
+
+.tv-control-pad {
+  position: fixed;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: var(--z-toolbar);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--radius-xl);
+  width: 180px;
+  box-shadow: var(--glass-shadow);
+  animation: slideInRight 0.5s var(--ease-out) both;
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+.tv-control-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.tv-control-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 8px;
+  width: 130px;
+  height: 130px;
+}
+
+.tv-control-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font-size: 16px;
+  transition: all var(--t-fast) var(--ease-out);
+  cursor: pointer;
+  outline: none;
+}
+
+.tv-control-btn:hover,
+.tv-control-btn:focus {
+  background: var(--accent-glow);
+  border-color: var(--accent);
+  color: var(--accent-soft);
+  transform: scale(1.08);
+}
+
+.tv-control-btn:active {
+  transform: scale(0.92);
+}
+
+/* Center button / Auto-rotate specific style */
+.tv-control-btn.btn-center {
+  background: rgba(234, 118, 0, 0.08);
+  border-color: rgba(234, 118, 0, 0.2);
+}
+
+.tv-control-btn.btn-center.active {
+  background: var(--accent);
+  border-color: var(--accent-light);
+  color: white;
+}
+
+.tv-zoom-container {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.tv-zoom-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  padding: 8px 0;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  transition: all var(--t-fast) var(--ease-out);
+  cursor: pointer;
+  outline: none;
+}
+
+.tv-zoom-btn:hover,
+.tv-zoom-btn:focus {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--text-secondary);
+  color: var(--text-primary);
+}
+
+.tv-zoom-btn:active {
+  transform: scale(0.95);
+}
+
+
+/* ═══════════════════════════════════════════════
    RESPONSIVE — MOBILE FIRST
    ═══════════════════════════════════════════════ */
 
 /* Mobile < 640px */
 @media (max-width: 640px) {
+  .tv-control-pad {
+    display: none !important;
+  }
   .upload-container {
     padding: 16px;
   }
